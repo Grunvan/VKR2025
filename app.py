@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated
 
@@ -15,7 +16,14 @@ from hate.pipeline.train_pipeline import TrainPipeline
 MAX_TEXT_LENGTH = 5000
 MAX_BATCH_SIZE = 100
 
-app = FastAPI(title="Hate Speech Classification API")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    if os.getenv("VKR_OFFLINE_MODEL") == "1":
+        _cached_offline_pipeline()
+    yield
+
+
+app = FastAPI(title="Hate Speech Classification API", lifespan=_lifespan)
 
 
 class BatchPredictRequest(BaseModel):
