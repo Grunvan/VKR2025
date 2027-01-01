@@ -9,6 +9,7 @@ markers = [
     "api: FastAPI inference and validation contract tests",
     "pipeline: training and evaluation pipeline orchestration tests",
     "slow: slower tests such as full dataset scans or load smoke",
+    "ai: adversarial robustness, fairness, model scan and drift tests",
 ]
 
 [tool.coverage.run]

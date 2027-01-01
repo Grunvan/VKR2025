@@ -165,3 +165,4 @@ allure-results/
 artifacts/
 logs/
 .ruff_cache/
+reports/
