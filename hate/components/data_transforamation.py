@@ -1,124 +1,144 @@
 import os
 import re
-import sys
 import string
-import pandas as pd
+import sys
+
 import nltk
+import pandas as pd
 from nltk.corpus import stopwords
-nltk.download('stopwords')
-from sklearn.model_selection import train_test_split
-from hate.logger import logging 
-from hate.exception import CustomException
-from hate.entity.config_entity import DataTransformationConfig
+
 from hate.entity.artifact_entity import DataIngestionArtifacts, DataTransformationArtifacts
+from hate.entity.config_entity import DataTransformationConfig
+from hate.exception import CustomException
+from hate.logger import logging
+
+_FALLBACK_ENGLISH_STOPWORDS = frozenset(
+    {
+        "a", "about", "above", "after", "again", "against", "ain", "all", "am", "an",
+        "and", "any", "are", "aren", "as", "at", "be", "because", "been", "before",
+        "being", "below", "between", "both", "but", "by", "can", "couldn", "d", "did",
+        "didn", "do", "does", "doesn", "doing", "don", "down", "during", "each", "few",
+        "for", "from", "further", "had", "hadn", "has", "hasn", "have", "haven", "having",
+        "he", "her", "here", "hers", "herself", "him", "himself", "his", "how", "i",
+        "if", "in", "into", "is", "isn", "it", "its", "itself", "just", "ll", "m", "ma",
+        "me", "mightn", "more", "most", "mustn", "my", "myself", "needn", "no", "nor",
+        "not", "now", "o", "of", "off", "on", "once", "only", "or", "other", "our",
+        "ours", "ourselves", "out", "over", "own", "re", "s", "same", "shan", "she",
+        "should", "shouldn", "so", "some", "such", "t", "than", "that", "the", "their",
+        "theirs", "them", "themselves", "then", "there", "these", "they", "this", "those",
+        "through", "to", "too", "under", "until", "up", "ve", "very", "was", "wasn", "we",
+        "were", "weren", "what", "when", "where", "which", "while", "who", "whom", "why",
+        "will", "with", "won", "wouldn", "y", "you", "your", "yours", "yourself",
+        "yourselves",
+    }
+)
+
+_STOPWORDS_CACHE: set[str] | None = None
+_STEMMER = nltk.SnowballStemmer("english")
+
+
+def _get_english_stopwords() -> set[str]:
+    global _STOPWORDS_CACHE
+    if _STOPWORDS_CACHE is not None:
+        return _STOPWORDS_CACHE
+    try:
+        _STOPWORDS_CACHE = set(stopwords.words("english"))
+    except LookupError:
+        try:
+            nltk.download("stopwords", quiet=True)
+            _STOPWORDS_CACHE = set(stopwords.words("english"))
+        except Exception:
+            _STOPWORDS_CACHE = set(_FALLBACK_ENGLISH_STOPWORDS)
+    return _STOPWORDS_CACHE
 
 
 class DataTransformation:
-    def __init__(self,data_transformation_config: DataTransformationConfig,data_ingestion_artifacts:DataIngestionArtifacts):
+    def __init__(
+        self,
+        data_transformation_config: DataTransformationConfig,
+        data_ingestion_artifacts: DataIngestionArtifacts,
+    ):
         self.data_transformation_config = data_transformation_config
         self.data_ingestion_artifacts = data_ingestion_artifacts
 
-    
-
     def imbalance_data_cleaning(self):
-
         try:
             logging.info("Entered into the imbalance_data_cleaning function")
-            imbalance_data=pd.read_csv(self.data_ingestion_artifacts.imbalance_data_file_path)
-            imbalance_data.drop(self.data_transformation_config.ID,axis=self.data_transformation_config.AXIS , 
-            inplace = self.data_transformation_config.INPLACE)
-            logging.info(f"Exited the imbalance data_cleaning function and returned imbalance data {imbalance_data}")
-            return imbalance_data 
+            imbalance_data = pd.read_csv(self.data_ingestion_artifacts.imbalance_data_file_path)
+            imbalance_data = imbalance_data.drop(
+                self.data_transformation_config.ID,
+                axis=self.data_transformation_config.AXIS,
+            )
+            logging.info("Exited the imbalance_data_cleaning function")
+            return imbalance_data
         except Exception as e:
-            raise CustomException(e,sys) from e 
-        
-    
+            raise CustomException(e, sys) from e
 
     def raw_data_cleaning(self):
-        
         try:
             logging.info("Entered into the raw_data_cleaning function")
             raw_data = pd.read_csv(self.data_ingestion_artifacts.raw_data_file_path)
-            raw_data.drop(self.data_transformation_config.DROP_COLUMNS,axis = self.data_transformation_config.AXIS,
-            inplace = self.data_transformation_config.INPLACE)
+            raw_data = raw_data.drop(
+                self.data_transformation_config.DROP_COLUMNS,
+                axis=self.data_transformation_config.AXIS,
+            )
 
-            raw_data[raw_data[self.data_transformation_config.CLASS]==0][self.data_transformation_config.CLASS]=1
-            
-            # replace the value of 0 to 1
-            raw_data[self.data_transformation_config.CLASS].replace({0:1},inplace=True)
-
-            # Let's replace the value of 2 to 0.
-            raw_data[self.data_transformation_config.CLASS].replace({2:0}, inplace = True)
-
-            # Let's change the name of the 'class' to label
-            raw_data.rename(columns={self.data_transformation_config.CLASS:self.data_transformation_config.LABEL},inplace =True)
-            logging.info(f"Exited the raw_data_cleaning function and returned the raw_data {raw_data}")
+            class_col = self.data_transformation_config.CLASS
+            raw_data[class_col] = raw_data[class_col].replace({0: 1, 2: 0})
+            raw_data = raw_data.rename(
+                columns={class_col: self.data_transformation_config.LABEL},
+            )
+            logging.info("Exited the raw_data_cleaning function")
             return raw_data
-
         except Exception as e:
-            raise CustomException(e,sys) from e
-        
+            raise CustomException(e, sys) from e
 
-    
     def concat_dataframe(self):
-
         try:
             logging.info("Entered into the concat_dataframe function")
-            # Let's concatinate both the data into a single data frame.
             frame = [self.raw_data_cleaning(), self.imbalance_data_cleaning()]
-            df = pd.concat(frame)
-            print(df.head())
-            logging.info(f"returned the concatinated dataframe {df}")
+            df = pd.concat(frame, ignore_index=True)
+            logging.info("Returned concatenated dataframe with %d rows", len(df))
             return df
-
         except Exception as e:
             raise CustomException(e, sys) from e
-        
-    
 
     def concat_data_cleaning(self, words):
-
         try:
-            logging.info("Entered into the concat_data_cleaning function")
-            # Let's apply stemming and stopwords on the data
-            stemmer = nltk.SnowballStemmer("english")
-            stopword = set(stopwords.words('english'))
-            words = str(words).lower()
-            words = re.sub('\[.*?\]', '', words)
-            words = re.sub('https?://\S+|www\.\S+', '', words)
-            words = re.sub('<.*?>+', '', words)
-            words = re.sub('[%s]' % re.escape(string.punctuation), '', words)
-            words = re.sub('\n', '', words)
-            words = re.sub('\w*\d\w*', '', words)
-            words = [word for word in words.split(' ') if words not in stopword]
-            words=" ".join(words)
-            words = [stemmer.stem(word) for word in words.split(' ')]
-            words=" ".join(words)
-            logging.info("Exited the concat_data_cleaning function")
-            return words 
-
+            stopword = _get_english_stopwords()
+            text = str(words).lower()
+            text = re.sub(r"\[.*?\]", "", text)
+            text = re.sub(r"https?://\S+|www\.\S+", "", text)
+            text = re.sub(r"<.*?>+", "", text)
+            text = re.sub(f"[{re.escape(string.punctuation)}]", "", text)
+            text = re.sub(r"\n", " ", text)
+            text = re.sub(r"\w*\d\w*", "", text)
+            tokens = [word for word in text.split() if word not in stopword]
+            tokens = [_STEMMER.stem(word) for word in tokens]
+            return " ".join(tokens)
         except Exception as e:
             raise CustomException(e, sys) from e
-        
-
-    
 
     def initiate_data_transformation(self) -> DataTransformationArtifacts:
         try:
-            logging.info("Entered the initiate_data_transformation method of Data transformation class")
-            self.imbalance_data_cleaning()
-            self.raw_data_cleaning()
+            logging.info("Entered the initiate_data_transformation method")
             df = self.concat_dataframe()
-            df[self.data_transformation_config.TWEET]=df[self.data_transformation_config.TWEET].apply(self.concat_data_cleaning)
+            df[self.data_transformation_config.TWEET] = df[
+                self.data_transformation_config.TWEET
+            ].apply(self.concat_data_cleaning)
 
-            os.makedirs(self.data_transformation_config.DATA_TRANSFORMATION_ARTIFACTS_DIR, exist_ok=True)
-            df.to_csv(self.data_transformation_config.TRANSFORMED_FILE_PATH,index=False,header=True)
-
-            data_transformation_artifact = DataTransformationArtifacts(
-                transformed_data_path = self.data_transformation_config.TRANSFORMED_FILE_PATH
+            os.makedirs(
+                self.data_transformation_config.DATA_TRANSFORMATION_ARTIFACTS_DIR,
+                exist_ok=True,
             )
-            logging.info("returning the DataTransformationArtifacts")
-            return data_transformation_artifact
+            df.to_csv(
+                self.data_transformation_config.TRANSFORMED_FILE_PATH,
+                index=False,
+                header=True,
+            )
 
+            return DataTransformationArtifacts(
+                transformed_data_path=self.data_transformation_config.TRANSFORMED_FILE_PATH
+            )
         except Exception as e:
             raise CustomException(e, sys) from e
