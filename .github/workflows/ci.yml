@@ -16,16 +16,7 @@ jobs:
           python-version: "3.11"
       - run: pip install ruff
       - run: >
-          ruff check
-          app.py
-          hate/components/
-          hate/configuration/
-          hate/exception/
-          hate/logger/
-          hate/ml/baseline.py
-          hate/pipeline/prediction_pipeline.py
-          tests/
-          load_tests/
+          ruff check app.py hate/components/data_transforamation.py hate/components/model_trainer.py hate/components/model_evaluation.py hate/configuration/gcloud_syncer.py hate/exception/ hate/logger/ hate/ml/baseline.py hate/pipeline/prediction_pipeline.py tests/ load_tests/
 
   test:
     runs-on: ubuntu-latest

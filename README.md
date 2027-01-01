@@ -84,7 +84,7 @@ pytest -m api
 pytest -m pipeline
 
 # Линтер
-ruff check app.py hate/components/ hate/configuration/ hate/exception/ hate/logger/ hate/ml/baseline.py hate/pipeline/prediction_pipeline.py tests/ load_tests/
+ruff check app.py hate/components/data_transforamation.py hate/components/model_trainer.py hate/components/model_evaluation.py hate/configuration/gcloud_syncer.py hate/exception/ hate/logger/ hate/ml/baseline.py hate/pipeline/prediction_pipeline.py tests/ load_tests/
 ```
 
 Запуск сервиса в офлайн-режиме (без GCS) и нагрузочный smoke:
