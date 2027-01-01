@@ -16,7 +16,7 @@ jobs:
           python-version: "3.11"
       - run: pip install ruff
       - run: >
-          ruff check app.py hate/components/data_transforamation.py hate/components/model_trainer.py hate/components/model_evaluation.py hate/configuration/gcloud_syncer.py hate/exception/ hate/logger/ hate/ml/baseline.py hate/pipeline/prediction_pipeline.py tests/ load_tests/
+          ruff check app.py hate/components/data_transforamation.py hate/components/model_trainer.py hate/components/model_evaluation.py hate/configuration/gcloud_syncer.py hate/exception/ hate/logger/ hate/ml/baseline.py hate/pipeline/prediction_pipeline.py ai_qa/ tests/ load_tests/
 
   test:
     runs-on: ubuntu-latest
@@ -87,3 +87,29 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Docker image
         run: docker build -t vkr2025:ci .
+
+  ai-quality:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          python -c "import nltk; nltk.download('stopwords', quiet=True)"
+      - name: Run AI/ML QA test suite
+        run: pytest tests/ai -v
+      - name: Generate AI QA reports and model card
+        run: python -m ai_qa run --report-dir reports/
+      - name: Upload AI QA reports artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-qa-reports
+          path: reports/
