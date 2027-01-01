@@ -7,6 +7,7 @@ import nltk
 import pandas as pd
 from nltk.corpus import stopwords
 
+from ai_qa.normalization import normalize_adversarial_text
 from hate.entity.artifact_entity import DataIngestionArtifacts, DataTransformationArtifacts
 from hate.entity.config_entity import DataTransformationConfig
 from hate.exception import CustomException
@@ -103,10 +104,11 @@ class DataTransformation:
         except Exception as e:
             raise CustomException(e, sys) from e
 
-    def concat_data_cleaning(self, words):
+    def concat_data_cleaning(self, words, normalize_adversarial: bool = True):
         try:
             stopword = _get_english_stopwords()
-            text = str(words).lower()
+            raw = normalize_adversarial_text(str(words), target_script="lat") if normalize_adversarial else str(words)
+            text = raw.lower()
             text = re.sub(r"\[.*?\]", "", text)
             text = re.sub(r"https?://\S+|www\.\S+", "", text)
             text = re.sub(r"<.*?>+", "", text)
