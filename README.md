@@ -93,3 +93,21 @@ ruff check app.py hate/components/data_transforamation.py hate/components/model_
 VKR_OFFLINE_MODEL=1 uvicorn app:app --host 127.0.0.1 --port 8080
 locust -f load_tests/locustfile.py --headless --host http://127.0.0.1:8080 -u 5 -r 5 -t 10s
 ```
+
+### Тестирование AI-модели
+
+Dedicated `ai_qa/` package for adversarial robustness, identity fairness, automated model scanning, PSI/KS drift monitoring and model card generation.
+
+- **Adversarial robustness (`ai_qa/adversarial.py`, `ai_qa/normalization.py`)**: проверяет устойчивость к подмене омоглифов (кириллица/латиница), leetspeak/цифрам, вставке пробелов и пунктуации («д у р а к», «b.i.t.c.h»), zero-width символам и эмодзи, перестановкам/удалениям символов и транслитерации. В препроцессинг добавлена защитная нормализация (`normalize_adversarial_text`) с тестами до/после и гейтами по Attack Success Rate (ASR).
+- **Fairness / bias (`ai_qa/fairness.py`)**: шаблонные нейтральные предложения с терминами идентичности (национальности, религии, пол, профессии — 24 термина) проверяются на отсутствие ложных срабатываний токсичности; гейт по максимальному FPR и разрыву FPR между группами.
+- **Автосканер модели (`ai_qa/scanner.py`)**: проверка калибровки (ECE), доли сверхуверенных ошибок (overconfidence), зоны неопределённости (underconfidence) и деградации качества на срезах данных (короткие/длинные тексты, не-ASCII, мало/много токенов) с генерацией HTML-отчёта `scan.html`.
+- **Мониторинг дрифта (`ai_qa/drift.py`)**: сравнение эталонного и текущего срезов по PSI и двухвыборочному критерию Колмогорова–Смирнова (KS) для длин текстов, числа токенов и вероятностей модели с генерацией `drift.html`.
+- **Model Card и CLI (`ai_qa/model_card.py`, `ai_qa/__main__.py`)**: единая команда собирает все отчёты и генерирует `model_card.md` по фактическим метрикам.
+
+```bash
+# Тесты AI-слоя
+pytest -m ai -v
+
+# Генерация всех отчётов (scan.html, drift.html, model_card.md, summary.json)
+python -m ai_qa run --report-dir reports/
+```
