@@ -1,0 +1,36 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: fast unit tests for utilities, preprocessing and components",
+    "data: dataset schema, distribution, duplicate and leakage validation",
+    "model: CheckList behavioral tests and metric regression gates",
+    "api: FastAPI inference and validation contract tests",
+    "pipeline: training and evaluation pipeline orchestration tests",
+    "slow: slower tests such as full dataset scans or load smoke",
+]
+
+[tool.coverage.run]
+source = ["hate", "app"]
+omit = ["tests/*", "load_tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"hate/constants/__init__.py" = ["F401"]
+"hate/entity/config_entity.py" = ["F403", "F405"]
+"hate/pipeline/train_pipeline.py" = ["F401"]
+"hate/ml/model.py" = ["F401", "F403", "F405"]
+"demo.py" = ["F401"]
+"template.py" = ["F401"]
